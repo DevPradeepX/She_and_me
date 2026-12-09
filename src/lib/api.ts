@@ -34,7 +34,6 @@ function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<strin
   const secret = getSecret();
   return {
     'x-album-secret': secret,
-    'x-album-session-expires-at': String(getSessionExpiresAt()),
     ...extraHeaders,
   };
 }
@@ -129,6 +128,5 @@ export async function reorderPhotosApi(
 
 export function imageUrl(id: string): string {
   const secret = getSecret();
-  const expiresAt = getSessionExpiresAt();
-  return `${API_BASE}/api/photos/${id}/image?secret=${encodeURIComponent(secret)}&expiresAt=${expiresAt}`;
+  return `${API_BASE}/api/photos/${id}/image?secret=${encodeURIComponent(secret)}`;
 }

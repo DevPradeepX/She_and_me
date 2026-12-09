@@ -14,12 +14,16 @@ export function usePhotos() {
   const [photos, setPhotos] = useState<PhotoRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
+    setError(null);
     try {
       const data = await fetchPhotos();
       setPhotos(data as PhotoRecord[]);
     } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to load photos';
+      setError(message);
       console.error('Failed to fetch photos:', err);
     }
   }, []);
@@ -135,7 +139,7 @@ export function usePhotos() {
   return {
     photos,
     loading,
-    uploading,
+    error,
     getImageUrl,
     urlFor,
     favoriteCount,

@@ -42,7 +42,7 @@ const PETALS = [
 ];
 
 function Album() {
-  const { photos, loading, getImageUrl, favoriteCount, toggleFavorite } = usePhotos();
+  const { photos, loading, error, getImageUrl, favoriteCount, toggleFavorite } = usePhotos();
   const [filter, setFilter] = useState<string>("All");
   const [visible, setVisible] = useState(PAGE_SIZE);
   const [openIndex, setOpenIndex] = useState<number | null>(null);
@@ -136,6 +136,11 @@ function Album() {
           <p className="py-20 text-center font-hand text-3xl text-muted-foreground">
             gathering our memories…
           </p>
+        ) : error ? (
+          <div className="py-20 text-center">
+            <p className="font-hand text-2xl text-destructive">couldn't load our memories</p>
+            <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+          </div>
         ) : filtered.length === 0 ? (
           <div className="py-20 text-center">
             <p className="font-hand text-3xl text-muted-foreground">

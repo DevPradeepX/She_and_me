@@ -1,4 +1,5 @@
 const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:4000';
+const SESSION_DURATION_MS = 60 * 1000;
 
 export interface PhotoData {
   _id: string;
@@ -11,8 +12,17 @@ export interface PhotoData {
   updatedAt?: string;
 }
 
+export function getSessionExpiresAt(): number {
+  if (typeof window === 'undefined') return 0;
+  const stored =
+    sessionStorage.getItem('purnima-session-expires-at') ||
+    localStorage.getItem('purnima-session-expires-at');
+  return Number(stored) || 0;
+}
+
 export function getSecret(): string {
   if (typeof window === 'undefined') return '';
+  if (getSessionExpiresAt() <= Date.now()) return '';
   return (
     sessionStorage.getItem('purnima-secret') ||
     localStorage.getItem('purnima-secret') ||
@@ -24,6 +34,7 @@ function getAuthHeaders(extraHeaders: Record<string, string> = {}): Record<strin
   const secret = getSecret();
   return {
     'x-album-secret': secret,
+    'x-album-session-expires-at': String(getSessionExpiresAt()),
     ...extraHeaders,
   };
 }
@@ -118,5 +129,6 @@ export async function reorderPhotosApi(
 
 export function imageUrl(id: string): string {
   const secret = getSecret();
-  return `${API_BASE}/api/photos/${id}/image?secret=${encodeURIComponent(secret)}`;
+  const expiresAt = getSessionExpiresAt();
+  return `${API_BASE}/api/photos/${id}/image?secret=${encodeURIComponent(secret)}&expiresAt=${expiresAt}`;
 }

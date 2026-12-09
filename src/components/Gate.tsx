@@ -4,24 +4,75 @@ import { useHydrated } from "@tanstack/react-router";
 const PASSCODE = "meripurnima";
 const STORAGE_KEY = "purnima-unlocked";
 const SECRET_KEY = "purnima-secret";
+const EXPIRES_AT_KEY = "purnima-session-expires-at";
+const SESSION_DURATION_MS = 60 * 1000;
 
 export function lockAlbum() {
   sessionStorage.removeItem(STORAGE_KEY);
   sessionStorage.removeItem(SECRET_KEY);
+  sessionStorage.removeItem(EXPIRES_AT_KEY);
   localStorage.removeItem(STORAGE_KEY);
   localStorage.removeItem(SECRET_KEY);
+  localStorage.removeItem(EXPIRES_AT_KEY);
+}
+
+function getSessionExpiresAt(): number {
+  if (typeof window === "undefined") return 0;
+  const stored =
+    sessionStorage.getItem(EXPIRES_AT_KEY) ||
+    localStorage.getItem(EXPIRES_AT_KEY);
+  return Number(stored) || 0;
 }
 
 function checkUnlocked(): boolean {
   if (typeof window === "undefined") return false;
   const storedSecret =
     sessionStorage.getItem(SECRET_KEY) || localStorage.getItem(SECRET_KEY);
-  return Boolean(storedSecret && storedSecret.trim().toLowerCase() === PASSCODE);
+  const expiresAt = getSessionExpiresAt();
+
+  if (
+    !storedSecret ||
+    storedSecret.trim().toLowerCase() !== PASSCODE ||
+    expiresAt <= Date.now()
+  ) {
+    lockAlbum();
+    return false;
+  }
+
+  return true;
 }
 
 export function Gate({ children }: { children: ReactNode }) {
   const hydrated = useHydrated();
   const [unlocked, setUnlocked] = useState<boolean>(checkUnlocked);
+
+  useEffect(() => {
+    if (!unlocked) return;
+
+    const expireSession = () => {
+      if (!checkUnlocked()) {
+        setUnlocked(false);
+      }
+    };
+
+    const timeout = window.setTimeout(
+      expireSession,
+      Math.max(0, getSessionExpiresAt() - Date.now())
+    );
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") expireSession();
+    };
+
+    window.addEventListener("focus", expireSession);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("focus", expireSession);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [unlocked]);
 
   useEffect(() => {
     setUnlocked(checkUnlocked());
@@ -31,10 +82,13 @@ export function Gate({ children }: { children: ReactNode }) {
     return (
       <LockScreen
         onUnlock={(enteredSecret: string) => {
+          const expiresAt = Date.now() + SESSION_DURATION_MS;
           sessionStorage.setItem(STORAGE_KEY, "1");
           sessionStorage.setItem(SECRET_KEY, enteredSecret);
+          sessionStorage.setItem(EXPIRES_AT_KEY, String(expiresAt));
           localStorage.setItem(STORAGE_KEY, "1");
           localStorage.setItem(SECRET_KEY, enteredSecret);
+          localStorage.setItem(EXPIRES_AT_KEY, String(expiresAt));
           setUnlocked(true);
         }}
       />
